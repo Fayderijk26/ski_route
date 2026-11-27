@@ -46,15 +46,28 @@
       <h2>Route</h2>
       <div class="pt">
         <span class="dot a">A</span>
-        <div class="pt-txt"><small>Start</small><div id="startTxt" class="muted">Klik op de kaart</div></div>
+        <div class="pt-txt">
+          <div class="ac">
+            <input id="startIn" type="search" placeholder="Start: typ een piste of lift…" autocomplete="off" enterkeyhint="search">
+            <ul id="startList" class="ac-list" hidden></ul>
+          </div>
+          <div id="startAt" class="at" hidden></div>
+        </div>
         <button id="locBtn" class="icon" title="Mijn locatie als start">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg>
         </button>
       </div>
       <div class="pt">
         <span class="dot b">B</span>
-        <div class="pt-txt"><small>Bestemming</small><div id="endTxt" class="muted">—</div></div>
+        <div class="pt-txt">
+          <div class="ac">
+            <input id="endIn" type="search" placeholder="Naar: typ een piste of lift…" autocomplete="off" enterkeyhint="search">
+            <ul id="endList" class="ac-list" hidden></ul>
+          </div>
+          <div id="endAt" class="at" hidden></div>
+        </div>
       </div>
+      <p class="hint">Typ een naam of nummer (bijv. <i>11</i> of <i>kandler</i>), of tik op de kaart.</p>
       <div class="row">
         <button id="swap" class="ghost">⇅ Wissel</button>
         <button id="clear" class="ghost">Wissen</button>

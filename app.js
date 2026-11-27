@@ -96,6 +96,7 @@ for (const k of DIFF_ORDER) {
   const d = DIFF[k];
   const lab = document.createElement('label');
   lab.className = 'chip' + (state.diffs.has(k) ? ' on' : '');
+  lab.dataset.diff = k;
   const sw = k === 'expert'
     ? `background: repeating-linear-gradient(45deg, ${d.color} 0 3px, #fff 3px 5px)`
     : `background:${d.color}`;
@@ -265,22 +266,16 @@ map.on('click', (e) => {
     return;
   }
   const p = { lat: e.latlng.lat, lng: e.latlng.lng };
+  closeLists();
   if (!state.start || (state.start && state.end)) { state.start = p; state.end = null; }
   else state.end = p;
   if (!isCovered(e.latlng)) loadArea(p.lat - 0.05, p.lng - 0.08, p.lat + 0.05, p.lng + 0.08); // rekent daarna opnieuw
   computeRoute();
 });
 
-$('swap').addEventListener('click', () => { [state.start, state.end] = [state.end, state.start]; computeRoute(); });
+$('swap').addEventListener('click', () => { [state.start, state.end] = [state.end, state.start]; state.fitNext = true; computeRoute(); });
 $('clear').addEventListener('click', () => { state.start = state.end = null; computeRoute(); });
-$('locBtn').addEventListener('click', () => {
-  if (!navigator.geolocation) return setStatus('Locatie wordt niet ondersteund door deze browser.', 'err');
-  navigator.geolocation.getCurrentPosition((pos) => {
-    state.start = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-    map.setView([state.start.lat, state.start.lng], Math.max(map.getZoom(), 14));
-    computeRoute();
-  }, () => setStatus('Kon je locatie niet bepalen.', 'err'), { enableHighAccuracy: true, timeout: 10000 });
-});
+$('locBtn').addEventListener('click', useMyLocation);
 
 function pinIcon(cls, letter) {
   return L.divIcon({ className: '', html: `<div class="pin ${cls}"><span>${letter}</span></div>`, iconSize: [30, 30], iconAnchor: [15, 30] });
@@ -291,28 +286,48 @@ function nodeLabel(g, n, allowed) {
   return w ? wayLabel(w) : 'Punt op de kaart';
 }
 
+// punt (kaartklik of gekozen piste/lift) -> knooppunt in het netwerk
+function resolvePoint(pt, allowed, isStart) {
+  const g = state.graph;
+  if (pt.placeKey) {
+    const pl = getPlaces().find((x) => x.key === pt.placeKey);
+    if (pl) return { node: pt.at === 'bottom' ? pl.bottom : pl.top, dist: 0, place: pl };
+  }
+  return nearestNode(g, pt.lat, pt.lng, allowed, isStart);
+}
+
+function showPt(which, pt, res, allowed) {
+  const inp = $(which + 'In');
+  let txt = '';
+  if (pt && res && res.node >= 0) {
+    txt = res.place ? placeLabel(res.place) + ' · ' + atLabel(res.place, pt.at).toLowerCase() : 'Bij ' + nodeLabel(state.graph, res.node, allowed);
+  } else if (pt) txt = 'Geen piste in de buurt';
+  if (document.activeElement !== inp) inp.value = txt;
+  renderAt(which, pt, res && res.place);
+}
+
 function computeRoute() {
   pinLayer.clearLayers();
   routeLayer.clearLayers();
   state.route = null;
-  $('sheetTxt').textContent = state.graph ? 'Tik op de kaart voor start (A) en bestemming (B)' : 'Kies een skigebied';
+  $('sheetTxt').textContent = state.graph ? 'Kies start (A) en bestemming (B)' : 'Kies een skigebied';
   $('routeCard').hidden = true;
-  $('startTxt').textContent = 'Klik op de kaart'; $('startTxt').className = 'muted';
-  $('endTxt').textContent = state.start ? 'Klik op de kaart' : '—'; $('endTxt').className = 'muted';
   const g = state.graph;
-  if (!g || !state.start) return;
+  if (!g) { showPt('start', null); showPt('end', null); return; }
 
   const allowed = allowedWays(g, state);
-  const s = nearestNode(g, state.start.lat, state.start.lng, allowed, true);
-  if (s.node < 0) { $('startTxt').textContent = 'Geen piste in de buurt'; return; }
-  L.marker([g.lat[s.node], g.lng[s.node]], { icon: pinIcon('a', 'A'), interactive: false }).addTo(pinLayer);
-  $('startTxt').textContent = nodeLabel(g, s.node, allowed); $('startTxt').className = '';
-  if (!state.end) return;
-
-  const t = nearestNode(g, state.end.lat, state.end.lng, allowed);
-  if (t.node < 0) return;
-  L.marker([g.lat[t.node], g.lng[t.node]], { icon: pinIcon('b', 'B'), interactive: false }).addTo(pinLayer);
-  $('endTxt').textContent = nodeLabel(g, t.node, allowed); $('endTxt').className = '';
+  // de zelf gekozen piste/lift altijd toestaan
+  for (const pt of [state.start, state.end]) {
+    const pl = pt && pt.placeKey && getPlaces().find((x) => x.key === pt.placeKey);
+    if (pl) pl.ways.forEach((w) => { allowed[w] = true; });
+  }
+  const s = state.start ? resolvePoint(state.start, allowed, true) : null;
+  const t = state.end ? resolvePoint(state.end, allowed, false) : null;
+  showPt('start', state.start, s, allowed);
+  showPt('end', state.end, t, allowed);
+  if (s && s.node >= 0) L.marker([g.lat[s.node], g.lng[s.node]], { icon: pinIcon('a', 'A'), interactive: false }).addTo(pinLayer);
+  if (t && t.node >= 0) L.marker([g.lat[t.node], g.lng[t.node]], { icon: pinIcon('b', 'B'), interactive: false }).addTo(pinLayer);
+  if (!s || !t || s.node < 0 || t.node < 0) return;
 
   const path = s.node === t.node ? [] : dijkstra(g, s.node, t.node, allowed, state.mode);
   $('routeCard').hidden = false;
@@ -324,7 +339,115 @@ function computeRoute() {
     return;
   }
   renderRoute(g, path, s.dist > 150 || t.dist > 150);
+  if (state.fitNext && routeLayer.getLayers().length) {
+    state.fitNext = false;
+    if (!nav.on) map.fitBounds(routeLayer.getLayers()[0].getBounds(), { padding: [40, 40] });
+  }
 }
+
+// ---------- start/bestemming typen ----------
+let placesCache = { g: null, list: [] };
+function getPlaces() {
+  if (placesCache.g !== state.graph) placesCache = { g: state.graph, list: state.graph ? buildPlaces(state.graph) : [] };
+  return placesCache.list;
+}
+function placeLabel(p) { return [p.ref, p.name].filter(Boolean).join(' '); }
+function atLabel(p, at) {
+  if (p.kind === 'lift') return at === 'bottom' ? 'Bergstation' : 'Dalstation';
+  return at === 'bottom' ? 'Onderaan' : 'Bovenaan';
+}
+function placeIcon(p) {
+  if (p.kind === 'lift') return '<span class="ic lift">🚡</span>';
+  const d = DIFF[p.diff];
+  return `<span class="ic" style="background:${d.color}">⛷</span>`;
+}
+function placeSub(p) {
+  const kind = p.kind === 'lift' ? LIFT[p.liftType].label : 'Piste ' + DIFF[p.diff].label.toLowerCase();
+  return [kind, fmtDist(p.len), p.hint].filter(Boolean).join(' · ');
+}
+
+function renderAt(which, pt, place) {
+  const box = $(which + 'At');
+  if (!place) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  box.innerHTML = '';
+  for (const at of ['top', 'bottom']) {
+    const b = document.createElement('button');
+    b.textContent = atLabel(place, at);
+    b.className = (pt.at || 'top') === at ? 'on' : '';
+    b.addEventListener('click', () => { pt.at = at; state.fitNext = true; computeRoute(); });
+    box.appendChild(b);
+  }
+}
+
+function closeLists() { ['start', 'end'].forEach((w) => { $(w + 'List').hidden = true; }); }
+
+function choosePlace(which, p) {
+  // gekozen piste moeilijker dan je filters? alleen díe piste wordt toegestaan, de rest volgt je filters
+  if (p.kind === 'piste') {
+    const extra = p.diffs.filter((d) => !state.diffs.has(d)).map((d) => DIFF[d].label.toLowerCase());
+    if (extra.length) setStatus(`Let op: ${esc(placeLabel(p))} is (deels) ${extra.join('/')}. Die piste neem ik mee; voor de rest volg ik je pistekeuze.`);
+  }
+  const node = p.top;
+  state[which] = { placeKey: p.key, at: 'top', lat: state.graph.lat[node], lng: state.graph.lng[node] };
+  state.fitNext = true;
+  $(which + 'In').blur();
+  closeLists();
+  computeRoute();
+  if (which === 'start' && !state.end) $('endIn').focus();
+}
+
+function useMyLocation() {
+  closeLists();
+  if (!navigator.geolocation) return setStatus('Locatie wordt niet ondersteund door deze browser.', 'err');
+  $('startIn').blur();
+  $('startIn').value = 'Locatie zoeken…';
+  navigator.geolocation.getCurrentPosition((pos) => {
+    state.start = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    state.fitNext = true;
+    computeRoute();
+  }, () => { setStatus('Kon je locatie niet bepalen.', 'err'); computeRoute(); }, { enableHighAccuracy: true, timeout: 10000 });
+}
+
+function setupAC(which) {
+  const inp = $(which + 'In'), list = $(which + 'List');
+  let items = [], sel = 0;
+  const render = () => {
+    list.innerHTML = '';
+    if (!state.graph) {
+      list.innerHTML = '<li class="empty">Kies eerst een skigebied hierboven</li>';
+      list.hidden = false; items = []; return;
+    }
+    const q = inp.value.trim();
+    items = q ? searchPlaces(getPlaces(), q, 8).map((p) => ({ p })) : [];
+    if (which === 'start' && !q) items.unshift({ me: true });
+    if (!q && which === 'end') { list.hidden = true; return; }
+    if (q && !items.length) { list.innerHTML = '<li class="empty">Geen piste of lift gevonden in het geladen gebied</li>'; list.hidden = false; return; }
+    items.forEach((it, i) => {
+      const li = document.createElement('li');
+      if (i === sel) li.className = 'sel';
+      li.innerHTML = it.me
+        ? '<span class="ic me">◎</span><div class="lbl">Mijn locatie</div>'
+        : `${placeIcon(it.p)}<div class="lbl">${esc(placeLabel(it.p))}<small>${esc(placeSub(it.p))}</small></div>`;
+      li.addEventListener('pointerdown', (e) => { e.preventDefault(); pick(it); });
+      list.appendChild(li);
+    });
+    list.hidden = false;
+  };
+  const pick = (it) => (it.me ? useMyLocation() : choosePlace(which, it.p));
+  inp.addEventListener('focus', () => { inp.value = ''; sel = 0; render(); });
+  inp.addEventListener('input', () => { sel = 0; render(); });
+  inp.addEventListener('keydown', (e) => {
+    if (list.hidden || !items.length) return;
+    if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, items.length - 1); render(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); e.preventDefault(); }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(items[sel]); }
+    else if (e.key === 'Escape') { inp.blur(); }
+  });
+  inp.addEventListener('blur', () => setTimeout(() => { list.hidden = true; computeRoute(); }, 150));
+}
+setupAC('start');
+setupAC('end');
 
 function fmtMin(sec) {
   const m = Math.max(1, Math.round(sec / 60));

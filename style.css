@@ -156,3 +156,28 @@ footer a { color: inherit; }
 }
 
 [hidden] { display: none !important; }
+
+/* ---------- start/bestemming typen ---------- */
+.pt { align-items: flex-start; }
+.pt .dot { margin-top: 7px; }
+.pt .icon { margin-top: 2px; }
+.ac { position: relative; }
+.ac input { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; background: var(--bg); }
+.ac input:focus { outline: 2px solid var(--accent); outline-offset: -1px; background: #fff; }
+.ac-list {
+  position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; list-style: none; margin: 0; padding: 4px;
+  background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(20,32,46,.16);
+  max-height: 320px; overflow-y: auto;
+}
+.ac-list li { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.ac-list li:hover, .ac-list li.sel { background: var(--accent-soft); }
+.ac-list li.empty { color: var(--muted); cursor: default; background: none; }
+.ac-list .ic { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; flex: none; color: #fff; font-size: 13px; font-weight: 700; }
+.ac-list .ic.lift { background: #4b5563; }
+.ac-list .ic.me { background: #1a73e8; }
+.ac-list .lbl { min-width: 0; }
+.ac-list .lbl small { display: block; color: var(--muted); font-size: 12px; }
+.at { display: flex; gap: 6px; margin-top: 6px; }
+.at button { flex: 1; padding: 6px 8px; font-size: 13px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.at button.on { background: var(--accent-soft); color: var(--accent); border-color: #b9d0f5; }
+.hint { margin: -2px 0 0; font-size: 12.5px; color: var(--muted); }

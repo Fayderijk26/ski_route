@@ -297,6 +297,101 @@ function toSteps(g, path) {
   return out;
 }
 
+// ---------- plekken (pistes & liften op naam) om te kunnen typen ----------
+function normText(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+}
+
+// Groepeert ways met dezelfde naam/nummer tot één "plek". Zelfde naam op losse plekken
+// (bijv. twee keer "Familienabfahrt") worden aparte plekken.
+function buildPlaces(g) {
+  const groups = new Map();
+  g.ways.forEach((w, i) => {
+    if (!w.name && !w.ref) return;
+    const k = w.kind + '|' + w.ref + '|' + w.name;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(i);
+  });
+  const places = [];
+  for (const [k, idxs] of groups) {
+    // samenhangende delen (delen een punt, of uiteinden < 60 m van elkaar)
+    const parent = idxs.map((_, i) => i);
+    const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+    for (let a = 0; a < idxs.length; a++) {
+      const wa = g.ways[idxs[a]], na = new Set(wa.nodes);
+      for (let b = a + 1; b < idxs.length; b++) {
+        const wb = g.ways[idxs[b]];
+        let touch = wb.nodes.some((n) => na.has(n));
+        if (!touch) {
+          const ends = (w) => [w.nodes[0], w.nodes[w.nodes.length - 1]];
+          touch = ends(wa).some((x) => ends(wb).some((y) => haversine(g.lat[x], g.lng[x], g.lat[y], g.lng[y]) < 60));
+        }
+        if (touch) parent[find(a)] = find(b);
+      }
+    }
+    const comps = new Map();
+    idxs.forEach((wi, i) => { const r = find(i); if (!comps.has(r)) comps.set(r, []); comps.get(r).push(wi); });
+    let part = 0;
+    for (const ways of comps.values()) {
+      const ws = ways.map((i) => g.ways[i]).sort((a, b) => b.len - a.len);
+      const w0 = ws[0];
+      const firsts = new Set(ws.map((w) => w.nodes[0]));
+      const lasts = new Set(ws.map((w) => w.nodes[w.nodes.length - 1]));
+      const topW = ws.find((w) => !lasts.has(w.nodes[0])) || w0;
+      const botW = ws.find((w) => !firsts.has(w.nodes[w.nodes.length - 1])) || w0;
+      const place = {
+        key: k + '|' + (part++),
+        kind: w0.kind, name: w0.name, ref: w0.ref, ways,
+        len: ws.reduce((a, w) => a + w.len, 0),
+        top: topW.nodes[0],                          // piste: bovenaan / lift: dalstation
+        bottom: botW.nodes[botW.nodes.length - 1],   // piste: onderaan / lift: bergstation
+      };
+      if (w0.kind === 'piste') {
+        const dl = {};
+        ws.forEach((w) => { dl[w.diff] = (dl[w.diff] || 0) + w.len; });
+        place.diff = Object.keys(dl).sort((a, b) => dl[b] - dl[a])[0];
+        place.diffs = Object.keys(dl);
+      } else place.liftType = w0.liftType;
+      place.search = normText(place.ref + ' ' + place.name + ' ' + (place.kind === 'lift' ? 'lift ' + LIFT[place.liftType].label : 'piste abfahrt'));
+      places.push(place);
+    }
+  }
+  // dubbele namen onderscheiden met de dichtstbijzijnde lift
+  const count = {};
+  places.forEach((p) => { const k = p.kind + p.ref + p.name; count[k] = (count[k] || 0) + 1; });
+  const lifts = places.filter((p) => p.kind === 'lift');
+  places.forEach((p) => {
+    if (count[p.kind + p.ref + p.name] < 2) return;
+    let best = null, bd = Infinity;
+    for (const l of lifts) {
+      if (l === p) continue;
+      for (const n of [l.top, l.bottom]) {
+        const d = haversine(g.lat[p.top], g.lng[p.top], g.lat[n], g.lng[n]);
+        if (d < bd) { bd = d; best = l; }
+      }
+    }
+    if (best) p.hint = 'bij ' + [best.ref, best.name].filter(Boolean).join(' ');
+  });
+  return places;
+}
+
+function searchPlaces(places, q, limit = 8) {
+  const tokens = normText(q).split(/\s+/).filter(Boolean);
+  if (!tokens.length) return [];
+  const scored = [];
+  for (const p of places) {
+    if (!tokens.every((t) => p.search.includes(t))) continue;
+    const ref = normText(p.ref), name = normText(p.name);
+    let score = 0;
+    if (tokens.some((t) => t === ref)) score += 100;
+    if (name.startsWith(tokens[0])) score += 40;
+    if (tokens.some((t) => name.split(/[\s-]+/).some((w) => w.startsWith(t)))) score += 20;
+    score += Math.min(p.len / 1000, 5); // langere pistes/liften iets hoger
+    scored.push([score, p]);
+  }
+  return scored.sort((a, b) => b[0] - a[0]).slice(0, limit).map((x) => x[1]);
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { DIFF, LIFT, overpassQuery, buildGraph, allowedWays, nearestNode, dijkstra, toSteps, haversine };
+  module.exports = { buildPlaces, searchPlaces, normText, DIFF, LIFT, overpassQuery, buildGraph, allowedWays, nearestNode, dijkstra, toSteps, haversine };
 }

@@ -18,7 +18,7 @@ Na wijzigingen: `git add -A && git commit -m "..." && git push` — na ~1 minuut
 
 ## Gebruik
 1. Zoek een skigebied of kies er een uit de lijst. De pistes en liften worden opgehaald (10–30 sec).
-2. Klik op de kaart voor je **start (A)**, en nog een keer voor je **bestemming (B)**.
+2. Typ bij **Start (A)** en **Naar (B)** een piste of lift, op naam of nummer (bijv. `11` of `kandler`), en kies uit de lijst. Daarna kies je *bovenaan/onderaan* (piste) of *dalstation/bergstation* (lift). Tikken op de kaart kan ook.
 3. Kies welke pistes je wilt skiën (groen/blauw/rood/zwart…), en **Snelste** of **Makkelijkste**.
 4. Rechts op de kaart staat de route, links de stappen. Klik op een stap om erop in te zoomen.
 
