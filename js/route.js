@@ -148,7 +148,13 @@ const Route = {
     });
     on('bFit', () => { const b = Area.bounds(); if (b) MapView.fit(b, { maxZoom: 14 }); Sheet.snap('peek'); });
     on('bForget', () => { if (confirm('Geladen pistes en liften vergeten?')) { Area.forget(); this.clearRoute(); } });
-    $$('.area-tile').forEach((b) => b.addEventListener('click', () => { Area.goTo(PRESETS[+b.dataset.i]); Sheet.snap('peek'); }));
+    $$('.area-tile').forEach((b) => b.addEventListener('click', () => {
+      // eerst het paneel inklappen, dan inzoomen: anders zoomt de kaart te ver uit
+      Sheet.snap('peek');
+      setTimeout(() => Area.goTo(PRESETS[+b.dataset.i]), 320);
+    }));
+    // paneelhoogte aanpassen aan de (nieuwe) inhoud, bijv. een lange gebiedsnaam
+    if (this.view === 'browse') requestAnimationFrame(() => Sheet.snap(Sheet.snapName));
   },
 
   loadNearMe() {
@@ -237,9 +243,9 @@ const Route = {
   pickArea(p) {
     $('searchOv').hidden = true;
     if (App.tab !== 'route') App.setTab('route');
-    Area.goTo(p);
     this.place = null;
     this.setView('browse', 'peek');
+    setTimeout(() => Area.goTo(p), 320);
   },
 
   pickPlace(p) {

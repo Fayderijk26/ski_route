@@ -21,6 +21,7 @@ const PRESETS = [
   ['Sölden', 'Oostenrijk', 46.950, 10.970, 0.05, 0.07],
   ['Obergurgl–Hochgurgl', 'Oostenrijk', 46.860, 11.040, 0.04, 0.06],
   ['Kitzbühel', 'Oostenrijk', 47.430, 12.380, 0.06, 0.09],
+  ['SkiWelt Wilder Kaiser – Brixental', 'Oostenrijk', 47.475, 12.225, 0.065, 0.125],
   ['Saalbach Hinterglemm Leogang', 'Oostenrijk', 47.380, 12.600, 0.06, 0.12],
   ['Mayrhofen (Zillertal)', 'Oostenrijk', 47.160, 11.860, 0.05, 0.07],
   ['Serfaus-Fiss-Ladis', 'Oostenrijk', 47.045, 10.580, 0.04, 0.07],
