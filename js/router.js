@@ -2,13 +2,13 @@
 // en de snelste/makkelijkste route berekenen (Dijkstra). Geen DOM-code hier.
 
 const DIFF = {
-  novice:       { label: 'Oefenpiste',  color: '#2e9e44', speed: 3.5, easyMul: 1 },
-  easy:         { label: 'Blauw',       color: '#1f6fe0', speed: 5.0, easyMul: 1 },
-  intermediate: { label: 'Rood',        color: '#d62828', speed: 6.0, easyMul: 1.8 },
-  advanced:     { label: 'Zwart',       color: '#1a1a1a', speed: 5.5, easyMul: 4 },
-  expert:       { label: 'Expert',      color: '#1a1a1a', speed: 4.5, easyMul: 7, dash: '7 5' },
-  freeride:     { label: 'Freeride',    color: '#f08c00', speed: 4.0, easyMul: 7, dash: '2 6' },
-  unknown:      { label: 'Onbekend',    color: '#8a8a8a', speed: 5.0, easyMul: 1.6 },
+  novice:       { label: 'Oefenpiste',  color: '#22c55e', speed: 3.5, easyMul: 1 },
+  easy:         { label: 'Blauw',       color: '#3b82f6', speed: 5.0, easyMul: 1 },
+  intermediate: { label: 'Rood',        color: '#ef4444', speed: 6.0, easyMul: 1.8 },
+  advanced:     { label: 'Zwart',       color: '#0b0b0c', speed: 5.5, easyMul: 4, light: true },
+  expert:       { label: 'Expert',      color: '#0b0b0c', speed: 4.5, easyMul: 7, light: true, dash: true },
+  freeride:     { label: 'Freeride',    color: '#f59e0b', speed: 4.0, easyMul: 7, dash: true },
+  unknown:      { label: 'Onbekend',    color: '#9ca3af', speed: 5.0, easyMul: 1.6 },
 };
 
 // speed in m/s (horizontaal), drag = sleeplift
@@ -262,6 +262,58 @@ function dijkstra(g, s, t, allowed, mode) {
   return path;
 }
 
+
+// Route vanaf/naar een vrij punt (bijv. je eigen locatie): tijdelijk een extra knoop toevoegen
+// met loopverbindingen naar alle pistes/liften in de buurt, zodat je ook vanuit het dorp
+// naar de beste lift wordt gestuurd.
+const FREE_RADIUS = 600;
+function candidates(g, la, ln, allowed, needOut) {
+  const out = [];
+  for (let i = 0; i < g.lat.length; i++) {
+    if (Math.abs(g.lat[i] - la) > 0.006 || Math.abs(g.lng[i] - ln) > 0.009) continue;
+    if (!g.nodeWays[i].some((w) => allowed[w] && (g.ways[w].kind === 'piste' ||
+        g.ways[w].nodes[0] === i || g.ways[w].nodes[g.ways[w].nodes.length - 1] === i))) continue;
+    if (needOut && !g.adj[i].some((e) => e.w >= 0 && allowed[e.w])) continue;
+    const d = haversine(la, ln, g.lat[i], g.lng[i]);
+    if (d <= FREE_RADIUS) out.push({ i, d });
+  }
+  return out.sort((a, b) => a.d - b.d).slice(0, 60);
+}
+function walkCost(d) { return 10 + (d / WALK_SPEED) * (d > SNAP_EASY ? 1.6 : 1); }
+
+// from/to: { node } of { lat, lng }. Geeft { paths: {mode: path|null}, s, t }.
+// De tijdelijke knopen blijven tot de volgende aanroep bestaan (zodat het pad te tekenen is);
+// ze hebben geen pistes/liften, dus de rest van de app ziet ze niet.
+function routeBetween(g, from, to, allowed, modes) {
+  if (g._base == null) g._base = g.lat.length;
+  const N = g._base;
+  // vorige tijdelijke knopen opruimen
+  if (g.lat.length > N || g._touched) {
+    for (const i of g._touched || []) g.adj[i] = g.adj[i].filter((e) => e.to < N);
+    g.lat.length = N; g.lng.length = N; g.adj.length = N; g.nodeWays.length = N;
+  }
+  g._touched = [];
+  const addNode = (la, ln) => { const i = g.lat.length; g.lat.push(la); g.lng.push(ln); g.adj.push([]); g.nodeWays.push([]); return i; };
+  let s = from.node, t = to.node;
+  if (s == null) {
+    const c = candidates(g, from.lat, from.lng, allowed, true);
+    if (!c.length) { const nn = nearestNode(g, from.lat, from.lng, allowed, true); if (nn.node >= 0) c.push({ i: nn.node, d: nn.dist }); }
+    if (!c.length) return null;
+    s = addNode(from.lat, from.lng);
+    for (const { i, d } of c) g.adj[s].push({ to: i, w: -1, d, c: walkCost(d) });
+  }
+  if (t == null) {
+    const c = candidates(g, to.lat, to.lng, allowed, false);
+    if (!c.length) { const nn = nearestNode(g, to.lat, to.lng, allowed, false); if (nn.node >= 0) c.push({ i: nn.node, d: nn.dist }); }
+    if (!c.length) return null;
+    t = addNode(to.lat, to.lng);
+    for (const { i, d } of c) { g.adj[i].push({ to: t, w: -1, d, c: walkCost(d) }); g._touched.push(i); }
+  }
+  const paths = {};
+  for (const m of modes) paths[m] = s === t ? [] : dijkstra(g, s, t, allowed, m);
+  return { paths, s, t };
+}
+
 // Pad -> stappen (aaneengesloten stukken per piste/lift, zelfde piste samengevoegd)
 function stepKey(g, w) {
   if (w < 0) return 'walk';
@@ -393,5 +445,5 @@ function searchPlaces(places, q, limit = 8) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { buildPlaces, searchPlaces, normText, DIFF, LIFT, overpassQuery, buildGraph, allowedWays, nearestNode, dijkstra, toSteps, haversine };
+  module.exports = { routeBetween, buildPlaces, searchPlaces, normText, DIFF, LIFT, overpassQuery, buildGraph, allowedWays, nearestNode, dijkstra, toSteps, haversine };
 }

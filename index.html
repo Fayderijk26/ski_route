@@ -2,106 +2,157 @@
 <html lang="nl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b5cd6">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d10">
+  <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Skiroute">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Piste">
+  <meta name="description" content="Piste: navigatie over pistes en liften, en een skitracker met snelheid, runs, liften en vrienden.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
-  <title>Skiroute – navigatie over pistes en liften</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="style.css">
+  <title>Piste</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="css/app.css">
 </head>
-<body>
-  <aside id="panel">
-    <button id="sheetHandle" class="sheet-handle" aria-label="Paneel openen of sluiten"><span class="grip"></span><span id="sheetTxt">Kies een skigebied</span></button>
-    <header class="brand">
-      <div class="logo" aria-hidden="true">
-        <svg viewBox="0 0 32 32"><path d="M3 26 L13 10 L18 17 L22 12 L29 26 Z" fill="currentColor"/><path d="M13 10 L15.5 14 L13.5 13.3 L11.5 14.5 Z" fill="#fff"/></svg>
+<body data-tab="route" data-view="browse">
+  <div id="map" aria-label="Kaart"></div>
+
+  <!-- bovenkant -->
+  <div id="topBar" class="topbar">
+    <div id="searchPill" class="search-pill">
+      <button id="searchBtn" class="search-open" aria-label="Zoeken">
+        <span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M3 26 13 9l5 8 4-6 7 15Z" fill="#c6ff3d"/><path d="m13 9 2.6 4.2-2.1-.7-2 1.3Z" fill="#0b0d10"/></svg></span>
+        <span id="searchPh" class="ph">Zoek piste, lift of skigebied</span>
+      </button>
+      <button id="avatarBtn" class="avatar" aria-label="Account"></button>
+    </div>
+
+    <div id="dirBox" class="dir-box" hidden>
+      <button id="dirBack" class="icon-btn" aria-label="Terug"></button>
+      <div class="dir-fields">
+        <button id="dirFrom" class="dir-field"><span class="dot a"></span><span class="txt"></span></button>
+        <button id="dirTo" class="dir-field"><span class="dot b"></span><span class="txt"></span></button>
       </div>
-      <div>
-        <h1>Skiroute</h1>
-        <p>Routeplanner over pistes &amp; liften</p>
+      <button id="dirSwap" class="icon-btn" aria-label="Wissel start en bestemming"></button>
+    </div>
+
+    <div id="chips" class="chips" hidden></div>
+
+    <div id="navBanner" class="nav-banner" hidden></div>
+    <div id="liveMini" class="live-mini" hidden></div>
+    <div id="statusPill" class="status-pill" hidden></div>
+  </div>
+
+  <!-- kaartknoppen -->
+  <div id="mapCtl" class="map-ctl">
+    <button id="btnLayers" class="fab" aria-label="Kaartlagen"></button>
+    <button id="btn3d" class="fab" aria-label="3D"></button>
+    <button id="compass" class="fab" aria-label="Noorden boven" hidden><span class="needle"></span></button>
+  </div>
+  <div id="layerMenu" class="layer-menu"></div>
+  <button id="btnLocate" class="fab locate" aria-label="Mijn locatie"></button>
+
+  <!-- onderpaneel -->
+  <section id="sheet" class="sheet" data-snap="peek">
+    <div id="sheetHead" class="sheet-head"><span class="grip"></span></div>
+    <div id="sheetBody" class="sheet-body">
+
+      <!-- Skiroute: verkennen -->
+      <div class="view" data-v="browse">
+        <div id="areaCard"></div>
+        <div id="areaList"></div>
       </div>
-    </header>
 
-    <section class="card">
-      <h2>Skigebied</h2>
-      <form id="searchForm" class="search">
-        <input id="q" type="search" placeholder="Zoek skigebied of dorp…" autocomplete="off">
-        <button type="submit">Zoek</button>
-      </form>
-      <ul id="results" class="results"></ul>
-      <select id="preset" aria-label="Populaire skigebieden">
-        <option value="">Of kies een populair skigebied…</option>
-      </select>
-      <button id="loadView" class="ghost">Pistes laden in huidig kaartbeeld</button>
-      <div id="status" class="status"></div>
-    </section>
+      <!-- Skiroute: piste of lift gekozen -->
+      <div class="view" data-v="place"><div id="placeCard"></div></div>
 
-    <section class="card">
-      <h2>Route</h2>
-      <div class="pt">
-        <span class="dot a">A</span>
-        <div class="pt-txt">
-          <div class="ac">
-            <input id="startIn" type="search" placeholder="Start: typ een piste of lift…" autocomplete="off" enterkeyhint="search">
-            <ul id="startList" class="ac-list" hidden></ul>
-          </div>
-          <div id="startAt" class="at" hidden></div>
-        </div>
-        <button id="locBtn" class="icon" title="Mijn locatie als start">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg>
-        </button>
-      </div>
-      <div class="pt">
-        <span class="dot b">B</span>
-        <div class="pt-txt">
-          <div class="ac">
-            <input id="endIn" type="search" placeholder="Naar: typ een piste of lift…" autocomplete="off" enterkeyhint="search">
-            <ul id="endList" class="ac-list" hidden></ul>
-          </div>
-          <div id="endAt" class="at" hidden></div>
-        </div>
-      </div>
-      <p class="hint">Typ een naam of nummer (bijv. <i>11</i> of <i>kandler</i>), of tik op de kaart.</p>
-      <div class="row">
-        <button id="swap" class="ghost">⇅ Wissel</button>
-        <button id="clear" class="ghost">Wissen</button>
-      </div>
-    </section>
+      <!-- Skiroute: route -->
+      <div class="view" data-v="dir"><div id="dirCard"></div></div>
 
-    <section class="card">
-      <h2>Welke pistes wil je skiën?</h2>
-      <div id="diffs" class="chips"></div>
-      <div class="seg" role="group" aria-label="Voorkeur">
-        <button data-mode="fast" class="on">Snelste</button>
-        <button data-mode="easy">Makkelijkste</button>
-      </div>
-      <label class="toggle"><input type="checkbox" id="noDrag"> Vermijd sleepliften</label>
-    </section>
+      <!-- Skiroute: navigatie -->
+      <div class="view" data-v="nav"><div id="navCard"></div></div>
 
-    <section class="card" id="routeCard" hidden>
-      <div id="summary" class="summary"></div>
-      <button id="navBtn" class="nav-btn">▶ Start navigatie</button>
-      <ol id="steps" class="steps"></ol>
-    </section>
+      <!-- Skitrack: overzicht -->
+      <div class="view" data-v="track"><div id="trackHome"></div></div>
 
-    <footer>
-      Kaart &amp; pistes © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>-bijdragers,
-      <a href="https://opentopomap.org" target="_blank">OpenTopoMap</a>, <a href="https://www.opensnowmap.org" target="_blank">OpenSnowMap</a>.
-      Tijden zijn schattingen. Check altijd ter plekke of pistes en liften open zijn.
-    </footer>
-  </aside>
+      <!-- Skitrack: live -->
+      <div class="view" data-v="live"><div id="liveCard"></div></div>
 
-  <main id="map"></main>
-  <div id="navBanner" class="nav-banner" hidden></div>
+      <!-- Skitrack: een dag bekijken -->
+      <div class="view" data-v="session"><div id="sessionCard"></div></div>
+    </div>
+  </section>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="router.js"></script>
-  <script src="app.js"></script>
+  <!-- tabs -->
+  <nav id="tabBar" class="tabbar" role="tablist">
+    <button class="tab" data-tab="route" role="tab"><span class="ti"></span><span>Skiroute</span></button>
+    <button class="tab" data-tab="track" role="tab"><span class="ti"></span><span>Skitrack</span><span id="recDot" class="rec-dot" hidden></span></button>
+  </nav>
+
+  <!-- zoeken (volledig scherm) -->
+  <div id="searchOv" class="overlay search-ov" hidden>
+    <div class="search-head">
+      <button id="searchBack" class="icon-btn" aria-label="Terug"></button>
+      <input id="searchIn" type="search" autocomplete="off" enterkeyhint="search" placeholder="Zoek piste, lift of skigebied">
+      <button id="searchClear" class="icon-btn" aria-label="Wissen" hidden></button>
+    </div>
+    <div id="searchRes" class="search-res"></div>
+  </div>
+
+  <!-- account & vrienden -->
+  <div id="accountOv" class="overlay panel-ov" hidden>
+    <div class="ov-head"><button id="accountBack" class="icon-btn" aria-label="Terug"></button><h2>Account</h2></div>
+    <div id="accountBody" class="ov-body"></div>
+  </div>
+
+  <!-- delen -->
+  <div id="shareOv" class="overlay panel-ov" hidden>
+    <div class="ov-head"><button id="shareBack" class="icon-btn" aria-label="Terug"></button><h2>Delen</h2></div>
+    <div class="ov-body share-body">
+      <div class="share-styles" id="shareStyles"></div>
+      <canvas id="shareCanvas" width="1080" height="1350"></canvas>
+      <button id="shareGo" class="btn primary big"></button>
+    </div>
+  </div>
+
+  <!-- replay -->
+  <div id="replayBar" class="replay-bar" hidden>
+    <div class="rp-stats" id="rpStats"></div>
+    <div class="rp-ctl">
+      <button id="rpPlay" class="icon-btn round"></button>
+      <input id="rpSlider" type="range" min="0" max="1000" value="0" aria-label="Tijd">
+      <button id="rpSpeed" class="chip-btn">60×</button>
+      <button id="rpClose" class="icon-btn" aria-label="Sluiten"></button>
+    </div>
+  </div>
+
+  <!-- zwart scherm (batterij sparen tijdens tracken) -->
+  <div id="blackOv" class="black-ov" hidden>
+    <div class="bk-speed"><span id="bkSpeed">0</span><small>km/u</small></div>
+    <div class="bk-row" id="bkRow"></div>
+    <div class="bk-hint">Dubbeltik om terug te gaan</div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <script src="js/router.js"></script>
+  <script src="js/analyze.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/area.js"></script>
+  <script src="js/cloud.js"></script>
+  <script src="js/route.js"></script>
+  <script src="js/track.js"></script>
+  <script src="js/share.js"></script>
+  <script src="js/account.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
