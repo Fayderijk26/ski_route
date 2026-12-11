@@ -16,16 +16,12 @@ Open de link in **Safari** → deelknop → **Zet op beginscherm**. Open daarna 
 - Druk op **Stop** door de knop 1 seconde vast te houden, zodat je niet per ongeluk stopt.
 
 ## Account en vrienden (Supabase)
-Inloggen gaat met een code die je per e-mail krijgt, dus zonder wachtwoord. Zonder account werkt alles ook, maar dan blijven je skidagen alleen op je telefoon.
+Je maakt een account met je e-mailadres en een wachtwoord. Je krijgt geen bevestigingsmail. Zonder account werkt alles ook, maar dan blijven je skidagen alleen op je telefoon.
 
-**Eenmalig instellen in Supabase** (project `ylfbrvdngsmxonqheshp`):
-1. **SQL Editor** → plak de inhoud van `supabase/schema.sql` → **Run**.
-2. **Authentication → URL Configuration**:
-   - *Site URL*: `https://fayderijk26.github.io/ski_route/`
-   - *Redirect URLs*: voeg `https://fayderijk26.github.io/ski_route/**` toe.
-3. **Authentication → Emails → Templates**: zet in de templates *Magic Link* én *Confirm signup* de code in de mail, bijvoorbeeld:
-   `<h2>Je Piste-code: {{ .Token }}</h2>`
-   Dit is nodig omdat de link uit de mail in Safari opent en niet in de app op je beginscherm. Met de code log je gewoon in de app zelf in.
+Supabase-project `ylfbrvdngsmxonqheshp` is al ingericht:
+- de database (`supabase/schema.sql`), met beveiliging zodat je alleen je eigen gegevens en die van vrienden ziet;
+- de site-URL;
+- e-mailbevestiging staat uit. Het gratis Supabase-abonnement laat geen eigen mailteksten toe en verstuurt maar 2 mails per uur.
 
 Vrienden toevoegen: Skitrack → Vrienden → Beheren. Deel je eigen code of typ de code van een vriend.
 

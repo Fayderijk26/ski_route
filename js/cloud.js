@@ -33,14 +33,14 @@ const Cloud = {
 
   get signedIn() { return !!this.user; },
 
-  async sendCode(email) {
-    const { error } = await this.sb.auth.signInWithOtp({
-      email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname },
-    });
+  async signUp(email, password, name) {
+    this.pendingName = name;
+    const { data, error } = await this.sb.auth.signUp({ email, password, options: { data: { name } } });
     if (error) throw error;
+    if (!data.session) throw new Error('Account gemaakt, maar inloggen lukte niet. Probeer in te loggen.');
   },
-  async verifyCode(email, token) {
-    const { error } = await this.sb.auth.verifyOtp({ email, token: token.trim(), type: 'email' });
+  async signIn(email, password) {
+    const { error } = await this.sb.auth.signInWithPassword({ email, password });
     if (error) throw error;
   },
   async signOut() { await this.sb.auth.signOut(); },
@@ -50,7 +50,8 @@ const Cloud = {
     const { data, error } = await this.sb.from('profiles').select('*').eq('id', this.user.id).maybeSingle();
     if (error) { this.flagSchema(error); return null; }
     if (!data) {
-      const name = (this.user.email || 'Skiër').split('@')[0].replace(/[._]/g, ' ');
+      const meta = this.user.user_metadata || {};
+      const name = this.pendingName || meta.name || (this.user.email || 'Skiër').split('@')[0].replace(/[._]/g, ' ');
       const ins = await this.sb.from('profiles').insert({ id: this.user.id, name: name.charAt(0).toUpperCase() + name.slice(1) }).select().single();
       if (ins.error) { this.flagSchema(ins.error); return null; }
       this.profile = ins.data;

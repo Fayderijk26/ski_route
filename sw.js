@@ -1,5 +1,5 @@
 // Service worker: app werkt ook met slecht/geen bereik op de berg.
-const APP = 'piste-app-v2';
+const APP = 'piste-app-v3';
 const TILES = 'piste-tiles-v1';
 const LIBS = 'piste-libs-v1';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/router.js', 'js/analyze.js', 'js/util.js', 'js/map.js', 'js/area.js',

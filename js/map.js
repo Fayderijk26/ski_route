@@ -306,7 +306,7 @@ const Me = {
     if (c.heading != null && !isNaN(c.heading) && (c.speed || 0) > 1) this.heading = c.heading;
     if (!this.marker) {
       this.el = document.createElement('div');
-      this.el.className = 'me';
+      this.el.className = 'me-loc';
       this.el.innerHTML = '<div class="me-cone"></div><div class="me-dot"></div>';
       this.marker = new maplibregl.Marker({ element: this.el, rotationAlignment: 'map', pitchAlignment: 'map' })
         .setLngLat([c.longitude, c.latitude]).addTo(MapView.map);

@@ -318,15 +318,15 @@ body.sheet-tall .fab.locate, body.sheet-tall .maplibregl-ctrl-bottom-right { opa
 body[data-tab='track'] .pin { display: none; }
 
 /* mijn locatie */
-.me { width: 22px; height: 22px; position: relative; }
+.me-loc { width: 22px; height: 22px; position: relative; }
 .me-dot { position: absolute; inset: 0; border-radius: 50%; background: var(--blue); border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.25), 0 2px 8px rgba(0, 0, 0, 0.5); }
-.me.weak .me-dot { box-shadow: 0 0 0 16px rgba(56, 189, 248, 0.15), 0 2px 8px rgba(0, 0, 0, 0.5); }
+.me-loc.weak .me-dot { box-shadow: 0 0 0 16px rgba(56, 189, 248, 0.15), 0 2px 8px rgba(0, 0, 0, 0.5); }
 .me-cone {
   display: none; position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; transform-origin: 50% 100%;
   background: radial-gradient(circle at 50% 100%, rgba(56, 189, 248, 0.55), rgba(56, 189, 248, 0) 70%);
   clip-path: polygon(50% 100%, 18% 0, 82% 0);
 }
-.me.has-hdg .me-cone { display: block; }
+.me-loc.has-hdg .me-cone { display: block; }
 
 /* vrienden op de kaart */
 .friend { display: flex; align-items: center; gap: 6px; cursor: pointer; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5)); }
@@ -519,7 +519,8 @@ body.replaying .fab.locate { display: none; }
 .login p { color: var(--mu); margin: 10px 0 20px; line-height: 1.5; }
 .login input { width: 100%; height: 52px; border-radius: 26px; border: 1px solid var(--line2); background: var(--s2); padding: 0 20px; font-size: 17px; outline: none; text-align: center; }
 .login input:focus, .add-friend input:focus, .search-head input:focus { border-color: var(--acc); }
-.login .otp { font: 700 32px var(--num); letter-spacing: 0.35em; }
+.login form { display: flex; flex-direction: column; gap: 10px; }
+.login-seg { margin-bottom: 16px; }
 .login .link { margin-top: 16px; }
 
 .share-body { display: flex; flex-direction: column; align-items: center; gap: 14px; }

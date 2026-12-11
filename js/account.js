@@ -5,7 +5,7 @@ const EMOJIS = ['⛷️', '🏂', '🐻', '🦊', '🐧', '🦅', '🐐', '🐺'
 const COLORS = ['#c6ff3d', '#38bdf8', '#f472b6', '#facc15', '#fb923c', '#a78bfa', '#34d399', '#f87171'];
 
 const Account = {
-  step: 'email', email: '',
+  step: 'login', email: '',
 
   init() {
     $('accountBack').innerHTML = icon('back');
@@ -119,43 +119,39 @@ const Account = {
 
   renderLogin() {
     const body = $('accountBody');
-    if (this.step === 'code') {
-      body.innerHTML = `
-        <div class="login">
-          <div class="login-ic">${icon('mail')}</div>
-          <h2>Check je mail</h2>
-          <p>We hebben een code gestuurd naar <b>${esc(this.email)}</b>. Vul hem hieronder in.</p>
-          <form id="aCodeForm"><input id="aOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" class="otp">
-          <button class="btn primary big wide" type="submit">Inloggen</button></form>
-          <button class="link" id="aRe">Ander e-mailadres</button>
-        </div>`;
-      $('aOtp').focus();
-      $('aCodeForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const b = e.target.querySelector('button'); b.disabled = true; b.innerHTML = '<span class="spin sm"></span>';
-        try { await Cloud.verifyCode(this.email, $('aOtp').value); this.step = 'email'; toast('Ingelogd 🎉'); } catch (err) {
-          toast('Code klopt niet of is verlopen.'); b.disabled = false; b.textContent = 'Inloggen';
-        }
-      });
-      $('aRe').addEventListener('click', () => { this.step = 'email'; this.render(); });
-      return;
-    }
+    const create = this.step === 'create';
     body.innerHTML = `
       <div class="login">
         <div class="login-ic">${icon('users')}</div>
-        <h2>Inloggen bij Piste</h2>
-        <p>Bewaar je skidagen in de cloud, zie vrienden live op de kaart en strijd om de hoogste topsnelheid. Geen wachtwoord nodig.</p>
-        <form id="aMailForm"><input id="aMail" type="email" autocomplete="email" placeholder="jij@voorbeeld.nl" required>
-        <button class="btn primary big wide" type="submit">Stuur inlogcode</button></form>
+        <h2>${create ? 'Account maken' : 'Inloggen bij Piste'}</h2>
+        <p>Bewaar je skidagen in de cloud, zie vrienden live op de kaart en strijd om de hoogste topsnelheid.</p>
+        <div class="seg login-seg"><button data-s="login" class="${create ? '' : 'on'}">Inloggen</button><button data-s="create" class="${create ? 'on' : ''}">Nieuw account</button></div>
+        <form id="aForm">
+          ${create ? '<input id="aNameNew" autocomplete="nickname" placeholder="Je naam" maxlength="24" required>' : ''}
+          <input id="aMail" type="email" autocomplete="email" placeholder="E-mailadres" required value="${esc(this.email)}">
+          <input id="aPw" type="password" autocomplete="${create ? 'new-password' : 'current-password'}" placeholder="Wachtwoord${create ? ' (min. 6 tekens)' : ''}" minlength="6" required>
+          <button class="btn primary big wide" type="submit">${create ? 'Account maken' : 'Inloggen'}</button>
+        </form>
         <small class="fine">Zonder account werkt alles ook; je gegevens blijven dan alleen op deze telefoon.</small>
       </div>`;
-    $('aMailForm').addEventListener('submit', async (e) => {
+    $$('.login-seg button', body).forEach((b) => b.addEventListener('click', () => { this.email = $('aMail').value; this.step = b.dataset.s; this.render(); }));
+    $('aForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const b = e.target.querySelector('button'); b.disabled = true; b.innerHTML = '<span class="spin sm"></span>';
+      const b = e.target.querySelector('button[type=submit]'); const label = b.textContent;
+      b.disabled = true; b.innerHTML = '<span class="spin sm"></span>';
       this.email = $('aMail').value.trim();
-      try { await Cloud.sendCode(this.email); this.step = 'code'; this.render(); } catch (err) {
-        toast(/rate/i.test(err.message) ? 'Even wachten: te veel mails verstuurd. Probeer het over een paar minuten.' : 'Versturen mislukt: ' + esc(err.message));
-        b.disabled = false; b.textContent = 'Stuur inlogcode';
+      const pw = $('aPw').value;
+      try {
+        if (create) await Cloud.signUp(this.email, pw, $('aNameNew').value.trim() || 'Skiër');
+        else await Cloud.signIn(this.email, pw);
+        this.step = 'login';
+        toast(create ? 'Welkom bij Piste 🎉' : 'Ingelogd 🎉');
+      } catch (err) {
+        const m = err.message || '';
+        toast(/Invalid login/i.test(m) ? 'E-mailadres of wachtwoord klopt niet.'
+          : /already registered|already been registered/i.test(m) ? 'Dit e-mailadres heeft al een account. Log in.'
+          : /Password should/i.test(m) ? 'Wachtwoord moet minstens 6 tekens hebben.' : esc(m || 'Het lukte niet'));
+        b.disabled = false; b.textContent = label;
       }
     });
   },
